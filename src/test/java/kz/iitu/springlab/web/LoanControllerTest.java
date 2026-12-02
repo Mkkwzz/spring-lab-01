@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,6 +31,8 @@ class LoanControllerTest {
 
     @Autowired MockMvc mockMvc;
     @MockitoBean LoanService service;
+    // lab 13: the security chain needs the remember-me token store, which needs a DataSource
+    @MockitoBean PersistentTokenRepository tokenRepository;
 
     @Test
     @WithMockUser(roles = "USER")

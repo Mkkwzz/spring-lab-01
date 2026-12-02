@@ -1,0 +1,17 @@
+# variant 2: pool of 20
+server:
+  tomcat:
+    threads:
+      max: 20
+
+# quiet logs during the load test
+logging:
+  level:
+    org.springframework.jdbc.core.JdbcTemplate: info
+    kz.iitu: warn
+
+# second run: same pool setting, but requests are served by virtual threads
+spring:
+  threads:
+    virtual:
+      enabled: true
