@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/books")
@@ -36,7 +37,7 @@ public class BookRestController {
     // GET /api/books/{id} -> 200 или 404
     @GetMapping("/{id}")
     public ResponseEntity<Book> find(@PathVariable long id) {
-        return service.findById(id)
+        return Optional.ofNullable(service.byId(id))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

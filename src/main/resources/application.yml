@@ -6,6 +6,25 @@ spring:
     url: jdbc:h2:file:./data/springlab;MODE=PostgreSQL;AUTO_SERVER=TRUE
     username: sa
     password:
+  # lab 13: books cache in Redis
+  cache:
+    type: redis
+    cache-names: books
+    redis:
+      time-to-live: 10m
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  task:
+    execution:
+      thread-name-prefix: async-
+      pool:
+        core-size: 4
+        max-size: 8
+        queue-capacity: 50
+    scheduling:
+      thread-name-prefix: sched-
   jpa:
     hibernate:
       ddl-auto: validate
@@ -32,9 +51,11 @@ logging:
   level:
     web: INFO
     kz.iitu: INFO
+    # lab 13: books use JdbcClient, so this (not org.hibernate.SQL) shows the select
+    org.springframework.jdbc.core.JdbcTemplate: debug
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,env,configprops,conditions
+        include: health,env,configprops,conditions,caches

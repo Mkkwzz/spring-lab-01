@@ -1,5 +1,8 @@
 # tests: every Spring context gets its own private in-memory database;
 # Flyway still builds the schema from the same migrations
 spring:
+  # lab 13: no Redis server in tests
+  cache:
+    type: simple
   datasource:
     url: jdbc:h2:mem:test-${random.uuid};MODE=PostgreSQL
