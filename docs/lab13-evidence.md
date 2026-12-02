@@ -53,6 +53,16 @@ With virtual threads the pool no longer limits; the client does: 200 / 0.25 s = 
 | WebFlux, Thread.sleep on the event loop | 200 | 47.6 | 3772 | 22119 | 0 |
 | WebFlux, sleep on boundedElastic | 200 | 346.1 | 257 | 2009 | 0 |
 
+Repeat of every run 15 minutes later, same commands (these are the runs on the screenshots in the report):
+
+| Configuration | Concurrency | req/s | p50, ms | p99, ms | Errors |
+|---|---|---|---|---|---|
+| MVC, platform threads (pool of 20) | 200 | 79.3 | 3001 | 4069 | 0 |
+| MVC, virtual threads | 200 | 715.3 | 253 | 291 | 0 |
+| WebFlux, Mono.delay | 200 | 780.7 | 252 | 281 | 0 |
+| WebFlux, Thread.sleep on the event loop | 200 | 47.6 | 4016 | 22124 | 0 |
+| WebFlux, sleep on boundedElastic | 200 | 379.0 | 501 | 1010 | 0 |
+
 Thread seen in one response: platform `http-nio-8080-exec-2`; virtual `VirtualThread[#67,tomcat-handler-1]/runnable@ForkJoinPool-1-worker-1`;
 `/slow` `parallel-2`; `/blocking` `reactor-http-nio-2`; fixed `boundedElastic-1`.
 
@@ -62,9 +72,11 @@ Thread seen in one response: platform `http-nio-8080-exec-2`; virtual `VirtualTh
 2. Virtual threads remove the pool limit, so the limit becomes the 200 clients themselves: 200 / 0.25 s = 800 req/s, and we got 708 req/s with p50 254 ms, i.e. almost only the sleep.
 3. WebFlux with `Mono.delay` reaches the same bound (776 req/s, p50 252 ms) because no thread waits — a timer completes the response — which shows that virtual threads and the event loop both make waiting cheap.
 4. `Thread.sleep` on the event loop collapses throughput to 47.6 req/s: Reactor Netty has max(12 logical processors, 4) = 12 event-loop threads, and 12 / 0.25 s = 48 req/s, which is exactly what we measured.
-5. `boundedElastic` recovers only part of it (346 req/s): the pool is capped at 10 × 12 = 120 threads, so the ceiling is 120 / 0.25 s = 480 req/s, and thread creation, queueing and hand-off between pools take the rest.
+5. `boundedElastic` recovers only part of it (346 and 379 req/s): the pool is capped at 10 × 12 = 120 threads, so the ceiling is 120 / 0.25 s = 480 req/s; the other 80 concurrent requests queue for a free elastic thread (p50 grows to 0.5 s in the repeat), and thread creation and the hand-off between pools take the rest.
 
-What surprised me: the p99 of the virtual-thread run (789 ms) is far above its p50. 68 requests took about 0.79 s; the gap does not
-come from the server work (each request still sleeps 250 ms), so I think it is the burst of 200 new TCP connections opened at once
-on Windows, where some connections wait in the accept backlog before Tomcat takes them. The platform-thread run also shows a
-two-humped histogram: the first ~470 requests answered in ≤0.63 s, the rest after 3 s in the queue.
+What surprised me: in the first virtual-thread run the p99 (789 ms) was far above the p50; 68 requests took about 0.79 s. In the
+repeat the p99 was 291 ms, so it was not the server work (each request still sleeps 250 ms). I think it was the burst of 200 new
+TCP connections opened at once on Windows, some of which waited in the accept backlog before Tomcat took them. The p99 of
+`/blocking` (22 s) is also much larger than 200 / 48 = 4.2 s: the event loop is not fair — a connection whose loop is busy waits
+for that particular loop, not for any free thread. The platform-thread run shows a two-humped histogram: the first ~470 requests
+answered in ≤0.63 s, the rest after about 3 s in the queue.
